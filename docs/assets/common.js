@@ -46,5 +46,5 @@ function bindLangButtons(onSelect){
         'Portfolio' +
       '</a>' +
     '</div>' +
-    '<div>© 2026 issy. All rights reserved.</div>';
+    `<div>© 2026 issy · <a href="${REPO_URL}/blob/main/LICENSE" target="_blank" rel="noopener" style="display:inline">MIT License</a></div>`;
 })();
