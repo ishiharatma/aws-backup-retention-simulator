@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>S3バックアップ設計シミュレーター</title>
+<meta name="description" content="S3 の古いバージョン、Object Lock、AWS Backup、レプリケーションで、ランサムウェアの潜伏期間と攻撃者の権限に対して侵入前に戻せるかを確認するシミュレーター。">
+<link rel="stylesheet" href="assets/common.css">
+</head>
+<body>
+<main>
+<nav class="topnav" aria-label="Tools">
+  <a href="index.html" data-keep-lang data-i18n="navHome"></a>
+  <a href="aurora.html" data-keep-lang>Amazon Aurora</a>
+  <a href="s3.html" data-keep-lang aria-current="page">Amazon S3</a>
+</nav>
+<header>
+  <h1><span data-i18n="h1"></span><span class="ver" id="ver"></span></h1>
+  <div class="lang" role="group" aria-label="Language">
+    <button type="button" data-lang="ja" lang="ja">日本語</button>
+    <button type="button" data-lang="en" lang="en">English</button>
+  </div>
+</header>
+<p class="lead" data-i18n="lead"></p>
+
+<section class="card">
+<h3 data-i18n="common"></h3>
+<div class="grid">
+  <div class="ctl"><span data-i18n="nd"></span> <b id="ndv"></b><input type="range" id="nd" min="1" max="365" step="1" value="30">
+    <label class="chk"><input type="checkbox" id="nolc"><span data-i18n="nolc"></span></label></div>
+  <div class="ctl"><span data-i18n="olm"></span>
+    <select id="olm"><option value="none" data-i18n="olNone"></option><option value="governance" data-i18n="olGov"></option><option value="compliance" data-i18n="olComp"></option></select>
+    <span data-i18n="olr"></span> <b id="olrv"></b><input type="range" id="olr" min="1" max="365" step="1" value="30"></div>
+  <div class="ctl"><span data-i18n="bc"></span> <b id="bcv"></b><input type="range" id="bc" min="0" max="35" step="1" value="35">
+    <span data-i18n="bw"></span> <b id="bwv"></b><input type="range" id="bw" min="0" max="52" step="1" value="4">
+    <label class="chk"><input type="checkbox" id="vl" checked><span data-i18n="vl"></span></label></div>
+  <div class="ctl"><label class="chk"><input type="checkbox" id="rep"><span data-i18n="rep"></span></label>
+    <span data-i18n="rnd"></span> <b id="rndv"></b><input type="range" id="rnd" min="1" max="365" step="1" value="90"></div>
+</div>
+</section>
+
+<h2 data-i18n="s1h"></h2>
+<p class="lead" data-i18n="s1lead"></p>
+<section class="card">
+<div class="grid">
+  <label class="ctl"><span data-i18n="gb"></span><input type="number" id="gb" min="1" step="1" value="1000"></label>
+  <label class="ctl"><span data-i18n="cr"></span> <b id="crv"></b><input type="range" id="cr" min="0.5" max="20" step="0.5" value="2"></label>
+</div>
+<div class="tlwrap"><svg id="t1" class="tl" viewBox="0 0 800 90" role="img" data-i18n-aria="t1aria"></svg></div>
+<div class="grid">
+  <div class="metric"><div class="l" data-i18n="mCur"></div><div class="v" id="m1"></div><div class="s" id="m1s"></div></div>
+  <div class="metric"><div class="l" data-i18n="mNon"></div><div class="v" id="m2"></div><div class="s" id="m2s"></div></div>
+  <div class="metric"><div class="l" data-i18n="mBak"></div><div class="v" id="m3"></div><div class="s" id="m3s"></div></div>
+  <div class="metric"><div class="l" data-i18n="mRep"></div><div class="v" id="m4"></div><div class="s" id="m4s"></div></div>
+  <div class="metric"><div class="l" data-i18n="mTot"></div><div class="v" id="m5"></div><div class="s" id="m5s"></div></div>
+</div>
+</section>
+
+<h2 data-i18n="s2h"></h2>
+<p class="lead" data-i18n="s2lead"></p>
+<section class="card">
+<div class="grid">
+  <label class="ctl"><span data-i18n="dw"></span> <b id="dwv"></b><input type="range" id="dw" min="0" max="200" step="1" value="14"></label>
+  <label class="ctl"><span data-i18n="off"></span> <b id="offv"></b><input type="range" id="off" min="0" max="6" step="1" value="0"></label>
+  <label class="ctl"><span data-i18n="atk"></span>
+    <select id="atk"><option value="1" data-i18n="atk1"></option><option value="2" data-i18n="atk2" selected></option><option value="3" data-i18n="atk3"></option></select></label>
+</div>
+<p class="lead" style="margin:8px 0 0;font-size:12px" id="atkd"></p>
+<div class="presets">
+  <button type="button" data-d="9" data-i18n="p9"></button>
+  <button type="button" data-d="14" data-i18n="p14"></button>
+  <button type="button" data-d="15" data-i18n="p15"></button>
+  <button type="button" data-d="20" data-i18n="p20"></button>
+  <button type="button" data-d="60" data-i18n="p60"></button>
+  <button type="button" data-d="122" data-i18n="p122"></button>
+</div>
+<div class="tlwrap"><svg id="t2" class="tl" viewBox="0 0 800 260" role="img" data-i18n-aria="t2aria"></svg></div>
+<div class="legend">
+  <span><span class="sw" style="background:var(--teal)"></span><span data-i18n="lgClean"></span></span>
+  <span><span class="sw" style="background:var(--coral)"></span><span data-i18n="lgDirty"></span></span>
+  <span><span class="sw" style="background:var(--gray);opacity:.45"></span><span data-i18n="lgLost"></span></span>
+</div>
+<div class="verdict" id="verdict"></div>
+<div class="grid" id="cards" style="margin-top:12px"></div>
+</section>
+
+<h2 data-i18n="notesh"></h2>
+<ul class="notes">
+  <li data-i18n="n1"></li>
+  <li data-i18n="n2"></li>
+  <li data-i18n="n3"></li>
+  <li data-i18n="n4"></li>
+  <li data-i18n="n5"></li>
+  <li data-i18n="n6"></li>
+  <li data-i18n="n7"></li>
+  <li data-i18n="n8"></li>
+  <li data-i18n="n9"></li>
+  <li data-i18n="n10"></li>
+  <li><span data-i18n="src"></span>
+    <a href="https://docs.aws.amazon.com/aws-backup/latest/devguide/s3-backups.html">Amazon S3 backups</a> ／
+    <a href="https://docs.aws.amazon.com/aws-backup/latest/devguide/restoring-s3.html">Restore S3 data</a> ／
+    <a href="https://aws.amazon.com/backup/pricing/">AWS Backup pricing</a> ／
+    <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/intro-lifecycle-rules.html">Lifecycle rules</a> ／
+    <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html">Object Lock</a> ／
+    <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-managing.html">Managing Object Lock</a> ／
+    <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-what-is-isnot-replicated.html">What does replication replicate</a> ／
+    <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/blocking-unblocking-s3-c-encryption-gpb.html">Blocking SSE-C</a> ／
+    <a href="https://www.gstatic.com/security-marketing/m-trends-2026-en.pdf">M-Trends 2026</a> ／
+    <a href="https://services.google.com/fh/files/misc/mtrends_2024_infographic.pdf">M-Trends 2024 Infographic</a></li>
+</ul>
+</main>
+<footer id="site-footer"></footer>
+
+<script src="assets/common.js"></script>
+<script>
+const VERSION = '1.0';
+document.getElementById('ver').textContent = 'v' + VERSION;
+const days = n => n === 1 ? '1 day' : `${n} days`;
+const I18N = {
+  ja: {
+    locale: 'ja-JP',
+    navHome: 'ツール一覧',
+    title: 'S3バックアップ設計シミュレーター',
+    h1: 'S3の古いバージョン・Object Lock・AWS Backupとランサムウェア対策',
+    lead: 'S3はバージョニングで古いバージョンを残せますが、攻撃者の権限によっては古いバージョンごと消されます。保持の設定と攻撃者の権限を変えて、ストレージ容量と侵入前の状態に戻せる経路を確認します。右端が今日（検知日）、左ほど古い時点です。',
+    common: '共通設定（保護の構成）',
+    nd: '古いバージョンの保持（NoncurrentDays）',
+    nolc: '期限切れにしない',
+    olm: 'Object Lock（既定の保持）',
+    olNone: '使わない', olGov: 'ガバナンスモード', olComp: 'コンプライアンスモード',
+    olr: 'Object Lockの保持期間',
+    bc: 'AWS Backup 継続的バックアップ（PITR）',
+    bw: 'AWS Backup 週次バックアップ',
+    vl: 'Backup VaultにVault Lock（コンプライアンス）',
+    rep: '別アカウントへレプリケーション（Object Lock付き）',
+    rnd: 'レプリカ側の古いバージョンの保持',
+    s1h: '1. 保持期間とストレージ容量',
+    s1lead: 'S3はバージョンごとに全量で課金されるため、上書きや削除のたびに古いバージョンの分だけ容量が増えます。AWS Backupの復旧点にはバケット内のすべてのバージョンが含まれます。',
+    gb: 'バケットのデータ容量（GB）',
+    cr: '1日に上書き・削除される量（容量比）',
+    t1aria: 'ストレージ容量の内訳',
+    mCur: '現行バージョン', mNon: '古いバージョン', mBak: 'AWS Backup（ウォーム）', mRep: 'レプリカ（別アカウント）', mTot: '合計',
+    sCur: 'データ容量',
+    sNon: d => `1日の変更量 × ${d}日`,
+    sNonInf: '期限なし。1年後の値（増え続ける）',
+    sBak: d => `全バージョン ＋ 変更量 × ${d}日`,
+    sOff: '使わない',
+    sRep: d => `現行 ＋ 変更量 × ${d}日`,
+    sTot: r => `データ容量の約${r}倍`,
+    s2h: '2. 潜伏期間と侵入前の状態に戻せる経路',
+    s2lead: '攻撃者は侵入から検知までの間に権限を広げ、検知直前に上書き暗号化や削除を実行する想定です。侵入より前のデータが、どの経路に残るかを確認します。',
+    dw: '侵入から検知まで（潜伏期間）',
+    off: '検知日が直近の週次バックアップから何日後か',
+    atk: '攻撃者が得た権限',
+    atk1: '1. オブジェクトの書き込み・削除だけ',
+    atk2: '2. バケット設定も変更できる',
+    atk3: '3. アカウント管理者相当',
+    atkd1: '上書き（暗号化）と削除マーカーの追加ができます。古いバージョンには手を出せません。',
+    atkd2: 'ライフサイクルルールを書き換えて古いバージョンを期限切れにし、バージョンの完全削除（DeleteObjectVersion）もできます。ロック中のバージョンは消せません。',
+    atkd3: 'ガバナンスモードのバイパスと、Vault Lockのない Backup Vault の復旧点削除もできます。コンプライアンスモードと別アカウントには届きません。',
+    p9: 'ランサムウェア中央値 9日', p14: '全体中央値 14日', p15: 'JAPAC中央値 15日', p20: 'EMEA中央値 20日', p60: '60日', p122: 'サイバー諜報中央値 122日',
+    t2aria: '潜伏期間と復元経路',
+    lgClean: 'クリーン（侵入前）', lgDirty: '汚染の可能性（侵入後）', lgLost: '攻撃で失われる',
+    notesh: '前提と出典',
+    n1: 'S3はバージョンごとに全量で課金されます。古いバージョンの日数（NoncurrentDays）は、次のバージョンが作られた時点から数えます。容量は「1日の変更量 × 保持日数」の定常状態で概算し、データの増加は含めていません。',
+    n2: '侵入時点の状態に戻すには、侵入後に上書きされたバージョンが残っている必要があるため、古いバージョンの保持日数が潜伏期間より長いことを条件にしています。',
+    n3: 'ライフサイクルは結果整合で非同期に処理されますが、攻撃者がルールを書き換えた場合は古いバージョンが失われる前提にしています。MFA Deleteはライフサイクルと併用できません。',
+    n4: 'Object Lockの保持期間はバージョンごとに作成時点から数えます。ロック中のバージョンはライフサイクルでも消えませんが、削除マーカーは保護されません。保持期間より前から更新されていないオブジェクトは保護外になるため、S3バッチオペレーションなどで保持期間を延長する運用が必要です。ガバナンスモードは s3:BypassGovernanceRetention を持つユーザーがバイパスできます。',
+    n5: 'AWS Backupで S3 をバックアップするにはバージョニングが必要です。復旧点にはバックアップ開始時点の全バージョンと削除マーカーが含まれます。初回は全量、以降はオブジェクト単位の増分です。継続的バックアップは最大35日、S3 はコールドストレージに移せません。容量は「全バージョン ＋ 変更量 × 保持日数」で概算しています。',
+    n6: 'AWS Backupの料金は容量のほかに、S3 の GET/LIST リクエストと EventBridge のイベントがかかります。128 KB 未満のオブジェクトは 128 KB として課金されます。料金単価は含めていません。',
+    n7: 'AWS Backupの復元は非破壊です。同じ名前のオブジェクトがあると上書きせずスキップするため、暗号化されたバケットに戻すのではなく新しいバケットに復元します。オブジェクト単位の復元は1ジョブ5パスまでです。バケットポリシーやライフサイクルなどのバケット設定はバックアップされません。',
+    n8: 'SSE-C で暗号化されたオブジェクトは AWS Backup の対象外です。2026年4月から新しい汎用バケットでは SSE-C が既定で無効です（SSE-C のオブジェクトがないアカウントの既存バケットも同様）。',
+    n9: 'レプリケーションは既定で削除マーカーを複製せず、バージョンの完全削除も複製しません。上書き（暗号化）された新しいバージョンは複製されるため、レプリカ側にも古いバージョンを残す設定が必要です。',
+    n10: '潜伏期間のプリセットは Mandiant M-Trends 2026（2025年の調査）の中央値です。M-Trends 2026 は、攻撃者がクラウドストレージのバックアップを削除する事例も報告しています。',
+    src: '出典：',
+    today: '今日',
+    daysAgo: a => `${a}日前`,
+    rVer: '古いバージョン', rLock: 'Object Lock', rCont: 'Backup（継続）', rWeek: 'Backup（週次）', rRep: 'レプリカ',
+    off_: '使わない',
+    lostVer: '攻撃で削除される',
+    lostLock: 'バイパスされる',
+    lostBak: '復旧点を削除される',
+    noExpire: '期限なし',
+    intrusion: D => `侵入（${D}日前）`,
+    restoreTo: a => `${a}日前の状態に戻せる`,
+    loss: a => `${a}日分の変更を失う`,
+    notRestorable: '侵入前に戻せない',
+    partial: '一部だけ戻せる',
+    cVer: 'バケット内の古いバージョン',
+    cLock: 'Object Lock',
+    cCont: 'AWS Backup（継続）',
+    cWeek: 'AWS Backup（週次）',
+    cRep: 'レプリカ（別アカウント）',
+    whyAtk: '攻撃者がライフサイクルの書き換えやバージョンの完全削除で消せる',
+    whyExp: (n, D) => `保持${n}日 ≤ 潜伏${D}日。侵入前のバージョンが期限切れ`,
+    whyOff: '設定していない',
+    whyGov: 'ガバナンスモードは管理者権限でバイパスされる',
+    whyLockShort: (r, D) => `保持${r}日 ≤ 潜伏${D}日。侵入前のバージョンはロック期限切れ`,
+    lockPart: (r, D) => `侵入前の更新が ${r}日以内（${D}〜${r}日前）のオブジェクトだけ`,
+    lockPartNote: 'それより前から更新されていないオブジェクトはロックが切れていて、完全削除される',
+    lockL1: '攻撃者は古いバージョンを消せないため、ロックが切れていても古いバージョンの保持で戻せる',
+    whyContShort: (c, D) => `保持${c}日 ≤ 潜伏${D}日`,
+    whyVault: 'Vault Lockがないため復旧点を削除される',
+    whyWeekNone: '侵入前の週次バックアップが残っていない',
+    whyRepShort: (r, D) => `レプリカの保持${r}日 ≤ 潜伏${D}日`,
+    restoreNew: '新しいバケットへ復元（既存オブジェクトは上書きされない）',
+    repNote: '攻撃者のアカウントからは消せない',
+    extra: n => `侵入時点より${n}日余分に戻る`,
+    verdictOk: (list, best) => `侵入前の状態に戻せる経路：${list}。失う変更は最短で${best}日分です。`,
+    verdictPart: '全オブジェクトを侵入前に戻せる経路はありません。Object Lockで守れるのは一部のオブジェクトだけです。',
+    verdictNg: '侵入前の状態に戻せる経路がありません。保持期間を潜伏期間より長くするか、攻撃者が消せない保護（コンプライアンスモード、Vault Lock、別アカウント）を加えてください。',
+    sep: '、',
+    gens: (n, d) => `${n}世代（${d}日）`,
+    nDays: n => `${n}日`,
+    nAfter: n => `${n}日後`
+  },
+  en: {
+    locale: 'en-US',
+    navHome: 'All tools',
+    title: 'Amazon S3 Backup Retention Simulator',
+    h1: 'S3 versioning, Object Lock, AWS Backup and ransomware recovery',
+    lead: 'S3 Versioning keeps old versions, but depending on the attacker\'s permissions those old versions can be deleted too. Change the retention settings and the attacker\'s permissions to see the storage used and which paths still let you restore the pre-intrusion state. The right edge is today (the day of detection); older points are further left.',
+    common: 'Common settings (protection setup)',
+    nd: 'Noncurrent version retention (NoncurrentDays)',
+    nolc: 'Never expire',
+    olm: 'Object Lock (default retention)',
+    olNone: 'Not used', olGov: 'Governance mode', olComp: 'Compliance mode',
+    olr: 'Object Lock retention period',
+    bc: 'AWS Backup continuous backup (PITR)',
+    bw: 'AWS Backup weekly backup',
+    vl: 'Vault Lock (compliance) on the backup vault',
+    rep: 'Replicate to another account (with Object Lock)',
+    rnd: 'Noncurrent version retention on the replica',
+    s1h: '1. Retention and storage',
+    s1lead: 'S3 bills every version at its full size, so each overwrite or delete adds the old version to your storage. An AWS Backup recovery point contains every version in the bucket.',
+    gb: 'Bucket data size (GB)',
+    cr: 'Data overwritten or deleted per day (% of size)',
+    t1aria: 'Storage breakdown',
+    mCur: 'Current versions', mNon: 'Noncurrent versions', mBak: 'AWS Backup (warm)', mRep: 'Replica (other account)', mTot: 'Total',
+    sCur: 'Data size',
+    sNon: d => `Daily change × ${days(d)}`,
+    sNonInf: 'Never expire. Value after 1 year (keeps growing)',
+    sBak: d => `All versions + daily change × ${days(d)}`,
+    sOff: 'Not used',
+    sRep: d => `Current + daily change × ${days(d)}`,
+    sTot: r => `About ${r}× the data size`,
+    s2h: '2. Dwell time and paths back to the pre-intrusion state',
+    s2lead: 'The attacker is assumed to escalate privileges between intrusion and detection, then encrypt or delete data just before detection. See which paths still hold data from before the intrusion.',
+    dw: 'Intrusion to detection (dwell time)',
+    off: 'Days between the latest weekly backup and detection',
+    atk: 'Attacker permissions',
+    atk1: '1. Write and delete objects only',
+    atk2: '2. Can also change bucket settings',
+    atk3: '3. Equivalent to account administrator',
+    atkd1: 'Can overwrite (encrypt) objects and add delete markers. Cannot touch noncurrent versions.',
+    atkd2: 'Can rewrite lifecycle rules to expire noncurrent versions and permanently delete versions (DeleteObjectVersion). Cannot delete locked versions.',
+    atkd3: 'Can also bypass governance mode and delete recovery points in a backup vault without Vault Lock. Cannot reach compliance mode or another account.',
+    p9: 'Ransomware median 9 days', p14: 'Overall median 14 days', p15: 'JAPAC median 15 days', p20: 'EMEA median 20 days', p60: '60 days', p122: 'Cyber espionage median 122 days',
+    t2aria: 'Dwell time and recovery paths',
+    lgClean: 'Clean (before intrusion)', lgDirty: 'Possibly compromised (after intrusion)', lgLost: 'Lost to the attack',
+    notesh: 'Assumptions and sources',
+    n1: 'S3 bills every version at its full size. NoncurrentDays counts from when the next version was created. Storage is the steady state of daily change × retention days; data growth is not included.',
+    n2: 'Restoring the state at the time of intrusion needs every version overwritten after the intrusion, so the noncurrent retention must be longer than the dwell time.',
+    n3: 'Lifecycle actions are eventually consistent and asynchronous, but if the attacker rewrites the rules, noncurrent versions are assumed lost. MFA Delete cannot be used with lifecycle configurations.',
+    n4: 'Object Lock retention counts from when each version was created. Locked versions are not deleted by lifecycle rules, but delete markers are not protected. Objects not updated within the retention period are no longer protected, so retention must be extended periodically, for example with S3 Batch Operations. Users with s3:BypassGovernanceRetention can bypass governance mode.',
+    n5: 'AWS Backup for S3 requires versioning. A recovery point contains every version and delete marker present when the backup starts. The first backup is full; later ones are incremental at object level. Continuous backups last up to 35 days, and S3 backups cannot move to cold storage. Storage is estimated as all versions + daily change × retention days.',
+    n6: 'Besides storage, AWS Backup for S3 incurs S3 GET/LIST requests and EventBridge events. Objects smaller than 128 KB are billed as 128 KB. Prices are not included.',
+    n7: 'AWS Backup restores are non-destructive: objects with the same name are skipped, not overwritten, so restore to a new bucket rather than the encrypted one. Item-level restore accepts up to 5 paths per job. Bucket settings such as bucket policies and lifecycle rules are not backed up.',
+    n8: 'SSE-C encrypted objects are not backed up by AWS Backup. Starting April 2026, SSE-C is disabled by default for new general purpose buckets (and for existing buckets in accounts with no SSE-C objects).',
+    n9: 'Replication does not replicate delete markers by default, and never replicates permanent version deletes. New (encrypted) versions from overwrites are replicated, so the replica also needs to keep noncurrent versions.',
+    n10: 'Dwell-time presets are medians from Mandiant M-Trends 2026 (2025 investigations). M-Trends 2026 also reports attackers deleting backup objects from cloud storage.',
+    src: 'Sources: ',
+    today: 'Today',
+    daysAgo: a => `${a}d ago`,
+    rVer: 'Noncurrent versions', rLock: 'Object Lock', rCont: 'Backup (continuous)', rWeek: 'Backup (weekly)', rRep: 'Replica',
+    off_: 'Not used',
+    lostVer: 'Deleted by the attacker',
+    lostLock: 'Bypassed',
+    lostBak: 'Recovery points deleted',
+    noExpire: 'Never expire',
+    intrusion: D => `Intrusion (${days(D)} ago)`,
+    restoreTo: a => `Restore to ${days(a)} ago`,
+    loss: a => `Lose ${days(a)} of changes`,
+    notRestorable: 'Cannot restore pre-intrusion state',
+    partial: 'Partly restorable',
+    cVer: 'Noncurrent versions in the bucket',
+    cLock: 'Object Lock',
+    cCont: 'AWS Backup (continuous)',
+    cWeek: 'AWS Backup (weekly)',
+    cRep: 'Replica (other account)',
+    whyAtk: 'The attacker can delete them by rewriting lifecycle rules or deleting versions',
+    whyExp: (n, D) => `Retention ${n} d ≤ dwell time ${D} d. Pre-intrusion versions have expired`,
+    whyOff: 'Not configured',
+    whyGov: 'Governance mode is bypassed with administrator permissions',
+    whyLockShort: (r, D) => `Retention ${r} d ≤ dwell time ${D} d. Locks on pre-intrusion versions have expired`,
+    lockPart: (r, D) => `Only objects last updated within ${days(r)} (${D}–${r} days ago)`,
+    lockPartNote: 'Objects unchanged for longer have expired locks and are permanently deleted',
+    lockL1: 'The attacker cannot delete noncurrent versions, so expired locks are covered by version retention',
+    whyContShort: (c, D) => `Retention ${c} d ≤ dwell time ${D} d`,
+    whyVault: 'Without Vault Lock the recovery points are deleted',
+    whyWeekNone: 'No weekly backup from before the intrusion remains',
+    whyRepShort: (r, D) => `Replica retention ${r} d ≤ dwell time ${D} d`,
+    restoreNew: 'Restore to a new bucket (existing objects are not overwritten)',
+    repNote: 'Out of reach from the attacker\'s account',
+    extra: n => `Goes back ${days(n)} further than the intrusion`,
+    verdictOk: (list, best) => `Paths to the pre-intrusion state: ${list}. You lose at least ${days(best)} of changes.`,
+    verdictPart: 'No path restores every object to its pre-intrusion state. Object Lock protects only some objects.',
+    verdictNg: 'No path restores the pre-intrusion state. Make retention longer than the dwell time, or add protection the attacker cannot remove (compliance mode, Vault Lock, another account).',
+    sep: ', ',
+    gens: (n, d) => `${n} backups (${d} days)`,
+    nDays: n => days(n),
+    nAfter: n => n === 0 ? 'Same day' : `${days(n)} after`
+  }
+};
+let lang = 'ja';
+const t = (k, ...a) => { const v = I18N[lang][k]; return typeof v === 'function' ? v(...a) : v; };
+
+const $ = id => document.getElementById(id);
+const C = { teal:'var(--teal)', coral:'var(--coral)', purple:'var(--purple)', blue:'var(--blue)', gray:'var(--gray)', border:'var(--border)' };
+const fmt = g => g >= 1000 ? (g/1000).toLocaleString(t('locale'), { minimumFractionDigits:1, maximumFractionDigits:1 }) + ' TB' : Math.round(g).toLocaleString(t('locale')) + ' GB';
+const W = 800, L = 150, RX = 785, ROW = 32, TOP = 44;
+
+function settings(){
+  return { nd:+$('nd').value, nolc:$('nolc').checked, olm:$('olm').value, olr:+$('olr').value,
+           bc:+$('bc').value, bw:+$('bw').value, vl:$('vl').checked, rep:$('rep').checked, rnd:+$('rnd').value };
+}
+function niceMax(v){ return Math.max(28, Math.ceil((v + 3) / 7) * 7); }
+function tickList(max){
+  const step = max <= 63 ? 7 : max <= 182 ? 14 : 28;
+  const ts = [0]; for (let a = step; a <= max; a += step) ts.push(a);
+  return ts;
+}
+function axis(max, h){
+  const k = (RX - L) / max;
+  const x = a => RX - Math.min(a, max) * k;
+  let s = '';
+  tickList(max).forEach(a => {
+    s += `<line x1="${x(a)}" y1="${TOP-12}" x2="${x(a)}" y2="${h-8}" stroke="${C.border}" stroke-width="1"/>`;
+    s += `<text class="mut" x="${x(a)}" y="18" text-anchor="middle">${a === 0 ? t('today') : t('daysAgo', a)}</text>`;
+  });
+  return { x, s };
+}
+const Y = i => TOP + i * ROW;
+const label = (txt, i) => `<text x="10" y="${Y(i)+4}">${txt}</text>`;
+const tick = (x, a, i, color, op) => `<rect x="${x(a)-1.5}" y="${Y(i)-8}" width="3" height="16" fill="${color}" ${op ? `fill-opacity="${op}"` : ''}/>`;
+const bar = (x, a0, a1, i, color, op) => {
+  const w = Math.max(0, x(a0) - x(a1));
+  return `<rect x="${x(a1)}" y="${Y(i)-7}" width="${w}" height="14" rx="2" fill="${color}" fill-opacity="${op || 0.75}"/>`;
+};
+const endText = (txt, i) => `<text class="mut" x="${RX}" y="${Y(i)+4}" text-anchor="end">${txt}</text>`;
+
+/* ---------- 1. storage ---------- */
+function storage(s){
+  const V = Math.max(0, +$('gb').value || 0);
+  const ch = +$('cr').value / 100;
+  const lockOn = s.olm !== 'none';
+  const nonDays = s.nolc ? 365 : (lockOn ? Math.max(s.nd, s.olr) : s.nd);
+  const non = V * ch * nonDays;
+  const bakOn = s.bc > 0 || s.bw > 0;
+  const span = Math.max(s.bc, s.bw * 7);
+  const bak = bakOn ? V + non + V * ch * span : 0;
+  const rep = s.rep ? V + V * ch * s.rnd : 0;
+  return { V, ch, nonDays, non, bakOn, span, bak, rep, total: V + non + bak + rep };
+}
+function drawStorage(){
+  const s = settings();
+  const r = storage(s);
+  const segs = [[r.V, C.gray, t('mCur')], [r.non, C.purple, t('mNon')], [r.bak, C.teal, t('mBak')], [r.rep, C.blue, t('mRep')]];
+  const x0 = 10, x1 = RX, H = 84;
+  let svg = '', x = x0;
+  segs.forEach(([v, col, name]) => {
+    if (v <= 0 || r.total <= 0) return;
+    const w = (x1 - x0) * v / r.total;
+    svg += `<rect x="${x}" y="14" width="${Math.max(w - 2, 1)}" height="28" rx="3" fill="${col}" fill-opacity="0.8"/>`;
+    if (w > 70) {
+      svg += `<text x="${x + 4}" y="60">${name}</text>`;
+      svg += `<text class="mut" x="${x + 4}" y="76">${fmt(v)}</text>`;
+    }
+    x += w;
+  });
+  $('t1').setAttribute('viewBox', `0 0 ${W} ${H}`);
+  $('t1').innerHTML = svg;
+
+  $('m1').textContent = fmt(r.V);
+  $('m1s').textContent = t('sCur');
+  $('m2').textContent = fmt(r.non);
+  $('m2s').textContent = s.nolc ? t('sNonInf') : t('sNon', r.nonDays);
+  $('m3').textContent = fmt(r.bak);
+  $('m3s').textContent = r.bakOn ? t('sBak', r.span) : t('sOff');
+  $('m4').textContent = fmt(r.rep);
+  $('m4s').textContent = s.rep ? t('sRep', s.rnd) : t('sOff');
+  $('m5').textContent = fmt(r.total);
+  $('m5s').textContent = r.V > 0 ? t('sTot', (r.total / r.V).toFixed(1)) : '';
+}
+
+/* ---------- 2. ransomware ---------- */
+function evaluate(s, D, off, Lv){
+  const res = {};
+  // Noncurrent versions in the bucket
+  if (Lv >= 2) res.ver = { st:'ng', why:t('whyAtk'), lost:true };
+  else if (!s.nolc && s.nd <= D) res.ver = { st:'ng', why:t('whyExp', s.nd, D) };
+  else res.ver = { st:'ok', age:D };
+  // Object Lock: protects versions created within olr days
+  if (s.olm === 'none') res.lock = { st:'na', why:t('whyOff') };
+  else if (s.olm === 'governance' && Lv >= 3) res.lock = { st:'ng', why:t('whyGov'), lost:true };
+  else if (s.olr <= D) res.lock = { st:'ng', why:t('whyLockShort', s.olr, D) };
+  else res.lock = { st:'part', age:D, why:t('lockPart', s.olr, D), note: Lv === 1 && res.ver.st === 'ok' ? t('lockL1') : t('lockPartNote') };
+  const bakSafe = s.vl || Lv < 3;
+  // Continuous backup
+  if (s.bc === 0) res.cont = { st:'na', why:t('whyOff') };
+  else if (!bakSafe) res.cont = { st:'ng', why:t('whyVault'), lost:true };
+  else if (s.bc <= D) res.cont = { st:'ng', why:t('whyContShort', s.bc, D) };
+  else res.cont = { st:'ok', age:D, note:t('restoreNew') };
+  // Weekly backups
+  const w = []; for (let k = 0; k < s.bw; k++) w.push(off + 7*k);
+  const firstW = w.filter(a => a > D).sort((p, q) => p - q)[0];
+  if (s.bw === 0) res.week = { st:'na', why:t('whyOff') };
+  else if (!bakSafe) res.week = { st:'ng', why:t('whyVault'), lost:true };
+  else if (firstW === undefined) res.week = { st:'ng', why:t('whyWeekNone') };
+  else res.week = { st:'ok', age:firstW, note: (firstW > D + 1 ? t('extra', firstW - D) + ' / ' : '') + t('restoreNew') };
+  // Replica in another account
+  if (!s.rep) res.rep = { st:'na', why:t('whyOff') };
+  else if (s.rnd <= D) res.rep = { st:'ng', why:t('whyRepShort', s.rnd, D) };
+  else res.rep = { st:'ok', age:D, note:t('repNote') };
+  return { res, w };
+}
+
+function card(title, r){
+  let v, sub, cls;
+  if (r.st === 'ok') { v = t('restoreTo', r.age); sub = t('loss', r.age); cls = ''; }
+  else if (r.st === 'part') { v = t('partial'); sub = r.why; cls = 'part'; }
+  else { v = t('notRestorable'); sub = r.why; cls = r.st === 'na' ? '' : 'ng'; }
+  return `<div class="metric res"><div class="l">${title}</div>
+    <div class="v ${cls}" ${r.st === 'na' ? 'style="color:var(--muted)"' : ''}>${v}</div>
+    <div class="s ${r.st === 'ng' ? 'ng' : ''}">${sub}</div>
+    ${r.note ? `<div class="s" style="margin-top:6px">${r.note}</div>` : ''}</div>`;
+}
+
+function drawRansom(){
+  const s = settings();
+  const D = +$('dw').value, off = +$('off').value, Lv = +$('atk').value;
+  const { res, w } = evaluate(s, D, off, Lv);
+  const verLen = s.nolc ? Infinity : s.nd;
+  const max = niceMax(Math.max(s.nolc ? 0 : s.nd, s.olm !== 'none' ? s.olr : 0, s.bc, w.length ? w[w.length-1] : 0, s.rep ? s.rnd : 0, D + 7));
+  const rows = [t('rVer'), t('rLock'), t('rCont'), t('rWeek'), t('rRep')];
+  const H = Y(rows.length - 1) + 44;
+  const ax = axis(max, H - 14);
+  const x = ax.x;
+  let svg = `<rect x="${x(D)}" y="${TOP-14}" width="${x(0)-x(D)}" height="${H-TOP-8}" fill="var(--coral)" fill-opacity="0.08"/>` + ax.s;
+  rows.forEach((r, i) => svg += label(r, i));
+  const span = (len, i) => {
+    const L2 = Math.min(len, max);
+    let r = '';
+    const cut = Math.min(D, L2);
+    if (cut > 0) r += bar(x, 0, cut, i, C.coral);
+    if (L2 > D) r += bar(x, D, L2, i, C.teal);
+    return r;
+  };
+  const lost = (len, i, txt) => {
+    const L2 = Math.min(len, max);
+    const xs = x(L2);
+    const inside = x(0) - xs > 150;
+    return bar(x, 0, L2, i, C.gray, 0.35) +
+      `<text x="${inside ? xs + 6 : xs - 6}" y="${Y(i)+4}" text-anchor="${inside ? 'start' : 'end'}">${txt}</text>`;
+  };
+  // row 0: noncurrent versions
+  svg += res.ver.lost ? lost(verLen, 0, t('lostVer')) : span(verLen, 0);
+  if (s.nolc && !res.ver.lost) svg += `<text class="mut" x="${L+4}" y="${Y(0)+22}">${t('noExpire')}</text>`;
+  // row 1: object lock
+  if (s.olm === 'none') svg += endText(t('off_'), 1);
+  else svg += res.lock.lost ? lost(s.olr, 1, t('lostLock')) : span(s.olr, 1);
+  // row 2: continuous
+  if (s.bc === 0) svg += endText(t('off_'), 2);
+  else svg += res.cont.lost ? lost(s.bc, 2, t('lostBak')) : span(s.bc, 2);
+  // row 3: weekly
+  if (!w.length) svg += endText(t('off_'), 3);
+  else if (res.week.lost) { w.forEach(a => svg += tick(x, a, 3, C.gray, 0.45)); svg += `<text class="mut" x="${L+4}" y="${Y(3)+22}">${t('lostBak')}</text>`; }
+  else w.forEach(a => svg += tick(x, a, 3, a > D ? C.teal : C.coral));
+  // row 4: replica
+  if (!s.rep) svg += endText(t('off_'), 4);
+  else svg += span(s.rnd, 4);
+  const xd = x(D);
+  svg += `<line x1="${xd}" y1="${TOP-14}" x2="${xd}" y2="${H-22}" stroke="var(--coral)" stroke-width="2"/>`;
+  const leftSide = xd - L < 160;
+  svg += `<text x="${leftSide ? xd + 6 : xd - 6}" y="${H-6}" text-anchor="${leftSide ? 'start' : 'end'}" style="fill:var(--coral)">${t('intrusion', D)}</text>`;
+  $('t2').setAttribute('viewBox', `0 0 ${W} ${H}`);
+  $('t2').innerHTML = svg;
+
+  const names = { ver:t('cVer'), lock:t('cLock'), cont:t('cCont'), week:t('cWeek'), rep:t('cRep') };
+  let html = '';
+  Object.keys(names).forEach(k => html += card(names[k], res[k]));
+  $('cards').innerHTML = html;
+
+  const oks = Object.keys(names).filter(k => res[k].st === 'ok');
+  let vd;
+  if (oks.length) {
+    const best = Math.min(...oks.map(k => res[k].age));
+    vd = `<span class="okc">✓</span> ` + t('verdictOk', oks.map(k => names[k]).join(t('sep')), best);
+  } else if (res.lock.st === 'part') vd = `<span class="part">△</span> ` + t('verdictPart');
+  else vd = `<span class="ng">✗</span> ` + t('verdictNg');
+  $('verdict').innerHTML = vd;
+  $('atkd').textContent = t('atkd' + Lv);
+}
+
+function labels(){
+  const s = settings();
+  $('ndv').textContent = s.nolc ? t('noExpire') : t('nDays', s.nd);
+  $('nd').disabled = s.nolc;
+  $('olrv').textContent = s.olm === 'none' ? t('off_') : t('nDays', s.olr);
+  $('olr').disabled = s.olm === 'none';
+  $('bcv').textContent = s.bc ? t('nDays', s.bc) : t('off_');
+  $('bwv').textContent = s.bw ? t('gens', s.bw, s.bw * 7) : t('off_');
+  $('rndv').textContent = s.rep ? t('nDays', s.rnd) : t('off_');
+  $('rnd').disabled = !s.rep;
+  $('crv').textContent = `${$('cr').value}%`;
+  $('dwv').textContent = t('nDays', +$('dw').value);
+  $('offv').textContent = t('nAfter', +$('off').value);
+}
+function drawAll(){ labels(); drawStorage(); drawRansom(); }
+
+function setLang(l, save){
+  lang = I18N[l] ? l : 'ja';
+  applyLang(I18N, lang, save);
+  drawAll();
+}
+
+document.querySelectorAll('input,select').forEach(el => el.addEventListener('input', drawAll));
+document.querySelectorAll('button[data-d]').forEach(b => b.addEventListener('click', () => { $('dw').value = b.dataset.d; drawAll(); }));
+bindLangButtons(l => setLang(l, true));
+setLang(initialLang(I18N), false);
+</script>
+</body>
+</html>

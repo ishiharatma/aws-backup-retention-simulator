@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Auroraバックアップ設計シミュレーター</title>
+<meta name="description" content="Aurora の自動バックアップ、スナップショット、コピーの保持期間を、ランサムウェアの潜伏期間と照らし合わせて確認するシミュレーター。">
+<link rel="stylesheet" href="assets/common.css">
+</head>
+<body>
+<main>
+<nav class="topnav" aria-label="Tools">
+  <a href="index.html" data-keep-lang data-i18n="navHome"></a>
+  <a href="aurora.html" data-keep-lang aria-current="page">Amazon Aurora</a>
+  <a href="s3.html" data-keep-lang>Amazon S3</a>
+</nav>
+<header>
+  <h1><span data-i18n="h1"></span><span class="ver" id="ver"></span></h1>
+  <div class="lang" role="group" aria-label="Language">
+    <button type="button" data-lang="ja" lang="ja">日本語</button>
+    <button type="button" data-lang="en" lang="en">English</button>
+  </div>
+</header>
+<p class="lead" data-i18n="lead"></p>
+
+<section class="card">
+<h3 data-i18n="common"></h3>
+<div class="grid">
+  <label class="ctl"><span data-i18n="dd"></span> <b id="ddv"></b><input type="range" id="dd" min="0" max="35" step="1" value="14"></label>
+  <label class="ctl"><span data-i18n="wn"></span> <b id="wnv"></b><input type="range" id="wn" min="0" max="52" step="1" value="13"></label>
+  <label class="ctl"><span data-i18n="r"></span> <b id="rv"></b><input type="range" id="r" min="1" max="35" step="1" value="35"></label>
+  <div class="ctl"><span data-i18n="copy"></span>
+    <label class="chk"><input type="checkbox" id="ow" checked><span data-i18n="ow"></span></label>
+    <label class="chk"><input type="checkbox" id="odc"><span data-i18n="odc"></span></label>
+  </div>
+</div>
+</section>
+
+<h2 data-i18n="s1h"></h2>
+<p class="lead" data-i18n="s1lead"></p>
+<section class="card">
+<div class="grid">
+  <label class="ctl"><span data-i18n="gb"></span><input type="number" id="gb" min="1" step="1" value="300"></label>
+  <label class="ctl"><span data-i18n="st"></span> <b id="stv"></b><input type="range" id="st" min="1" max="20" step="1" value="1"></label>
+  <label class="ctl"><span data-i18n="cr"></span> <b id="crv"></b><input type="range" id="cr" min="1" max="30" step="1" value="1"></label>
+</div>
+<div class="tlwrap"><svg id="t1" class="tl" viewBox="0 0 800 220" role="img" data-i18n-aria="t1aria"></svg></div>
+<div class="legend">
+  <span><span class="sw" style="background:var(--teal)"></span><span data-i18n="lgFree"></span></span>
+  <span><span class="sw" style="background:var(--coral)"></span><span data-i18n="lgBilled"></span></span>
+  <span><span class="sw" style="background:var(--purple)"></span><span data-i18n="lgPitr"></span></span>
+</div>
+<div class="grid">
+  <div class="metric"><div class="l" data-i18n="m1l"></div><div class="v" id="m1"></div><div class="s" id="m1s"></div></div>
+  <div class="metric"><div class="l" data-i18n="m2l"></div><div class="v" id="m2"></div><div class="s" id="m2s"></div></div>
+  <div class="metric"><div class="l" data-i18n="m3l"></div><div class="v" id="m3"></div><div class="s" id="m3s"></div></div>
+</div>
+</section>
+
+<h2 data-i18n="s2h"></h2>
+<p class="lead" data-i18n="s2lead"></p>
+<section class="card">
+<div class="grid">
+  <label class="ctl"><span data-i18n="dw"></span> <b id="dwv"></b><input type="range" id="dw" min="0" max="200" step="1" value="14"></label>
+  <label class="ctl"><span data-i18n="off"></span> <b id="offv"></b><input type="range" id="off" min="0" max="6" step="1" value="0"></label>
+  <label class="ctl"><span data-i18n="lr"></span> <b id="lrv"></b><input type="range" id="lr" min="30" max="730" step="1" value="365"></label>
+</div>
+<div class="presets">
+  <button type="button" data-d="9" data-i18n="p9"></button>
+  <button type="button" data-d="14" data-i18n="p14"></button>
+  <button type="button" data-d="15" data-i18n="p15"></button>
+  <button type="button" data-d="20" data-i18n="p20"></button>
+  <button type="button" data-d="60" data-i18n="p60"></button>
+  <button type="button" data-d="122" data-i18n="p122"></button>
+</div>
+<div class="tlwrap"><svg id="t2" class="tl" viewBox="0 0 800 260" role="img" data-i18n-aria="t2aria"></svg></div>
+<div class="legend">
+  <span><span class="sw" style="background:var(--teal)"></span><span data-i18n="lgClean"></span></span>
+  <span><span class="sw" style="background:var(--coral)"></span><span data-i18n="lgDirty"></span></span>
+  <span><span class="sw" style="border:1.5px dashed var(--gray)"></span><span data-i18n="lgNoLock"></span></span>
+</div>
+<div class="grid" id="cards"></div>
+</section>
+
+<h2 data-i18n="notesh"></h2>
+<ul class="notes">
+  <li data-i18n="n1"></li>
+  <li data-i18n="n2"></li>
+  <li data-i18n="n3"></li>
+  <li data-i18n="n4"></li>
+  <li data-i18n="n5"></li>
+  <li data-i18n="n6"></li>
+  <li data-i18n="n7"></li>
+  <li><span data-i18n="src"></span><a href="https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-storage-backup.html">Understanding Amazon Aurora backup storage usage</a> ／ <a href="https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-copy-snapshot.html">DB cluster snapshot copying</a> ／ <a href="https://www.gstatic.com/security-marketing/m-trends-2026-en.pdf">M-Trends 2026</a> ／ <a href="https://services.google.com/fh/files/misc/mtrends_2024_infographic.pdf">M-Trends 2024 Infographic</a></li>
+</ul>
+</main>
+<footer id="site-footer"></footer>
+
+<script src="assets/common.js"></script>
+<script>
+const VERSION = '1.0';
+document.getElementById('ver').textContent = 'v' + VERSION;
+const days = n => n === 1 ? '1 day' : `${n} days`;
+const I18N = {
+  ja: {
+    locale: 'ja-JP',
+    navHome: 'ツール一覧',
+    title: 'Auroraバックアップ設計シミュレーター',
+    h1: 'Auroraバックアップの保持期間とランサムウェア対策',
+    lead: '共通設定で日次・週次の保持期間を変えると、課金容量と復元可否の両方が連動して変わります。右端が今日（検知日）、左ほど古い復旧点です。',
+    common: '共通設定（バックアップ構成）',
+    dd: '日次スナップショット保持',
+    wn: '週次スナップショット保持',
+    r: 'Aurora自動バックアップ（PITR）保持',
+    copy: 'オレゴンへのコピー（東京と同じ保持期間）',
+    ow: '週次をコピー',
+    odc: '日次をコピー',
+    s1h: '1. 保持期間とバックアップ課金容量',
+    s1lead: 'Auroraのスナップショットは1世代ごとに全量で課金されます。ただし自動バックアップの保持期間内にある東京のスナップショットは無料です。オレゴンのコピーは常に全量で課金されます。',
+    gb: '1システムあたりのデータ容量（GB）',
+    st: 'システム数',
+    cr: '1日の変更量（容量比）',
+    t1aria: '保持期間タイムライン',
+    lgFree: '無料（PITR保持期間内）',
+    lgBilled: '課金（全量）',
+    lgPitr: 'PITR変更記録（課金）',
+    m1l: '東京（課金容量）',
+    m2l: 'オレゴン（課金容量）',
+    m3l: '合計',
+    s2h: '2. 潜伏期間と復元できる時点',
+    s2lead: '侵入から検知までの日数を動かすと、侵入より前に作られたクリーンな復旧点が残っているかと、復元時に失うデータの日数が変わります。',
+    dw: '侵入から検知まで（潜伏期間）',
+    off: '検知日が直近の週次バックアップから何日後か',
+    lr: '監査ログの保持期間',
+    p9: 'ランサムウェア中央値 9日',
+    p14: '全体中央値 14日',
+    p15: 'JAPAC中央値 15日',
+    p20: 'EMEA中央値 20日',
+    p60: '60日',
+    p122: 'サイバー諜報中央値 122日',
+    t2aria: '潜伏期間と復旧点',
+    lgClean: 'クリーン（侵入前）',
+    lgDirty: '汚染の可能性（侵入後）',
+    lgNoLock: 'Vault Lock対象外',
+    notesh: '前提と出典',
+    n1: 'Auroraのスナップショットはフルバックアップとして扱われ、AWS Backupで取得したものも手動スナップショットとして課金されます。自動バックアップの保持期間内のスナップショットは無料です。',
+    n2: 'スナップショットのコピー（オレゴン）は自動バックアップの対象外のため、常に全量で課金されます。',
+    n3: 'PITRの課金容量は「1日の変更量 × 保持日数」で概算しています。自動バックアップにはクラスターボリュームと同じ容量の無料枠があるため、課金容量の上限は「容量 ×（保持日数 − 1）」です。保持1日は無料です。実際の値はCloudWatchの BackupRetentionPeriodStorageUsed（無料枠を引く前）と TotalBackupStorageBilled（課金対象の合計）で確認してください。',
+    n4: 'データ容量は一定とし、運用中の増加は含めていません。週次と日次が同日に取得される場合も別の世代として数えています。',
+    n5: '課金容量は世代数が上限まで揃った定常状態の値です。料金単価は含めていません（GB-月 × リージョンの単価で金額になります）。',
+    n6: '侵入日と同じ日に取得された復旧点は汚染の可能性ありとして扱っています。PITRはVault Lockの対象外のため、攻撃者に削除される前提で参考扱いにしています。',
+    n7: '潜伏期間のプリセットは Mandiant M-Trends 2026（2025年の調査）の中央値です。M-Trends 2024（2023年の調査）では全体10日、ランサムウェア5日、EMEA 22日、JAPAC 9日で、2025年は全体・ランサムウェアとも長くなっています。',
+    src: '出典：',
+    today: '今日',
+    daysAgo: a => `${a}日前`,
+    rPitr: 'PITR（自動）', rDT: '日次（東京）', rWT: '週次（東京）', rDO: '日次（オレゴン）', rWO: '週次（オレゴン）', rLog: '監査ログ',
+    none: 'なし',
+    noCopy: 'コピーしない',
+    m1s: (auto, dB, wB) => `PITR ${auto} ＋ 日次${dB}世代 ＋ 週次${wB}世代`,
+    m2s: (g, v) => `${g}世代 × ${v}（無料枠なし）`,
+    m3s: r => `データ容量の約${r}倍`,
+    restoreTo: a => `${a}日前の状態に復元`,
+    loss: a => `${a}日分のデータを失う`,
+    noClean: 'クリーンな復旧点なし',
+    cannot: '復元不可',
+    extra: n => `侵入時点より${n}日余分に戻る`,
+    cTokyo: '東京（Vault Lock対象）',
+    cOregon: '東京全滅時（オレゴン）',
+    cPitr: 'PITR（参考）',
+    noOregon: 'オレゴンへコピーしていない',
+    pitrNote: 'Vault Lock対象外。攻撃者に保持期間を短縮・削除される前提で扱う',
+    logOk: '侵入日を特定できる',
+    logNg: '侵入日を特定できない',
+    logOkS: (l, D) => `保持${l}日 ≥ 潜伏${D}日`,
+    logNgS: (l, D) => `保持${l}日 < 潜伏${D}日。どの復旧点がクリーンか判断できない`,
+    logBeyond: l => `${l}日保持（範囲外へ続く）`,
+    intrusion: D => `侵入（${D}日前）`,
+    gens: (n, d) => `${n}世代（${d}日）`,
+    notTaken: '取得しない',
+    systems: n => `${n}システム`,
+    nDays: n => `${n}日`,
+    nAfter: n => `${n}日後`
+  },
+  en: {
+    locale: 'en-US',
+    navHome: 'All tools',
+    title: 'Amazon Aurora Backup Retention Simulator',
+    h1: 'Aurora backup retention and ransomware recovery',
+    lead: 'Change the daily and weekly retention in the common settings, and both the billed storage and what you can restore update together. The right edge is today (the day of detection); older recovery points are further left.',
+    common: 'Common settings (backup configuration)',
+    dd: 'Daily snapshot retention',
+    wn: 'Weekly snapshot retention',
+    r: 'Aurora automated backup (PITR) retention',
+    copy: 'Copy to Oregon (same retention as Tokyo)',
+    ow: 'Copy weekly snapshots',
+    odc: 'Copy daily snapshots',
+    s1h: '1. Retention and billed backup storage',
+    s1lead: 'Each Aurora snapshot is billed at the full size of the cluster volume. Snapshots in Tokyo that fall within the automated backup retention period are free. Copies in Oregon are always billed at full size.',
+    gb: 'Data size per system (GB)',
+    st: 'Number of systems',
+    cr: 'Daily change (% of data size)',
+    t1aria: 'Retention timeline',
+    lgFree: 'Free (within PITR retention)',
+    lgBilled: 'Billed (full size)',
+    lgPitr: 'PITR change records (billed)',
+    m1l: 'Tokyo (billed storage)',
+    m2l: 'Oregon (billed storage)',
+    m3l: 'Total',
+    s2h: '2. Dwell time and restorable points',
+    s2lead: 'Move the number of days from intrusion to detection to see whether a clean recovery point from before the intrusion still exists, and how many days of data a restore loses.',
+    dw: 'Intrusion to detection (dwell time)',
+    off: 'Days between the latest weekly backup and detection',
+    lr: 'Audit log retention',
+    p9: 'Ransomware median 9 days',
+    p14: 'Overall median 14 days',
+    p15: 'JAPAC median 15 days',
+    p20: 'EMEA median 20 days',
+    p60: '60 days',
+    p122: 'Cyber espionage median 122 days',
+    t2aria: 'Dwell time and recovery points',
+    lgClean: 'Clean (before intrusion)',
+    lgDirty: 'Possibly compromised (after intrusion)',
+    lgNoLock: 'Not protected by Vault Lock',
+    notesh: 'Assumptions and sources',
+    n1: 'Aurora snapshots are full backups. Snapshots taken by AWS Backup are billed as manual snapshots. Snapshots within the automated backup retention period are free.',
+    n2: 'Snapshot copies (Oregon) are not covered by automated backups, so they are always billed at full size.',
+    n3: 'PITR billed storage is estimated as daily change × retention days. Automated backups include a free allowance equal to the cluster volume size, so billed storage is capped at size × (retention days − 1). A 1-day retention is free. Check the actual values with the CloudWatch metrics BackupRetentionPeriodStorageUsed (before the free allowance) and TotalBackupStorageBilled (total billed).',
+    n4: 'Data size is assumed constant; growth over time is not included. When a weekly and a daily snapshot are taken on the same day, they count as two separate snapshots.',
+    n5: 'Billed storage is the steady-state value once every snapshot slot is filled. Prices are not included (multiply GB-months by the regional unit price).',
+    n6: 'A recovery point taken on the day of the intrusion is treated as possibly compromised. PITR is not protected by Vault Lock, so it is shown for reference only, assuming an attacker can delete it.',
+    n7: 'Dwell-time presets are medians from Mandiant M-Trends 2026 (investigations conducted in 2025). In M-Trends 2024 (2023 investigations) the medians were 10 days overall, 5 days for ransomware, 22 days for EMEA and 9 days for JAPAC; both the overall and ransomware medians grew longer in 2025.',
+    src: 'Sources: ',
+    today: 'Today',
+    daysAgo: a => `${a}d ago`,
+    rPitr: 'PITR (automated)', rDT: 'Daily (Tokyo)', rWT: 'Weekly (Tokyo)', rDO: 'Daily (Oregon)', rWO: 'Weekly (Oregon)', rLog: 'Audit logs',
+    none: 'None',
+    noCopy: 'Not copied',
+    m1s: (auto, dB, wB) => `PITR ${auto} + ${dB} daily + ${wB} weekly snapshots`,
+    m2s: (g, v) => `${g} snapshots × ${v} (no free allowance)`,
+    m3s: r => `About ${r}× the data size`,
+    restoreTo: a => `Restore to ${days(a)} ago`,
+    loss: a => `Lose ${days(a)} of data`,
+    noClean: 'No clean recovery point',
+    cannot: 'Cannot restore',
+    extra: n => `Goes back ${days(n)} further than the intrusion`,
+    cTokyo: 'Tokyo (Vault Lock)',
+    cOregon: 'If Tokyo is lost (Oregon)',
+    cPitr: 'PITR (reference)',
+    noOregon: 'Not copied to Oregon',
+    pitrNote: 'Not protected by Vault Lock. Assume an attacker can shorten its retention or delete it.',
+    logOk: 'Intrusion date can be identified',
+    logNg: 'Intrusion date cannot be identified',
+    logOkS: (l, D) => `Retention ${l} d ≥ dwell time ${D} d`,
+    logNgS: (l, D) => `Retention ${l} d < dwell time ${D} d. You cannot tell which recovery points are clean.`,
+    logBeyond: l => `${l}-day retention (continues off the chart)`,
+    intrusion: D => `Intrusion (${days(D)} ago)`,
+    gens: (n, d) => `${n} snapshots (${d} days)`,
+    notTaken: 'Not taken',
+    systems: n => n === 1 ? '1 system' : `${n} systems`,
+    nDays: n => days(n),
+    nAfter: n => n === 0 ? 'Same day' : `${days(n)} after`
+  }
+};
+let lang = 'ja';
+const t = (k, ...a) => { const v = I18N[lang][k]; return typeof v === 'function' ? v(...a) : v; };
+
+const $ = id => document.getElementById(id);
+const C = { teal:'var(--teal)', coral:'var(--coral)', purple:'var(--purple)', gray:'var(--gray)', border:'var(--border)' };
+const fmt = g => g >= 1000 ? (g/1000).toLocaleString(t('locale'), { minimumFractionDigits:1, maximumFractionDigits:1 }) + ' TB' : Math.round(g).toLocaleString(t('locale')) + ' GB';
+const W = 800, L = 150, RX = 785, ROW = 32, TOP = 44;
+
+function settings(){
+  return { dd:+$('dd').value, wn:+$('wn').value, R:+$('r').value, ow:$('ow').checked, od:$('odc').checked };
+}
+function ages(s, off){
+  const d = []; for (let a = 0; a < s.dd; a++) d.push(a);
+  const w = []; for (let k = 0; k < s.wn; k++) w.push(off + 7*k);
+  return { d, w };
+}
+function niceMax(v){ return Math.max(28, Math.ceil((v + 3) / 7) * 7); }
+function tickList(max){
+  const step = max <= 63 ? 7 : max <= 182 ? 14 : 28;
+  const ts = [0]; for (let a = step; a <= max; a += step) ts.push(a);
+  return ts;
+}
+function axis(max, h){
+  const k = (RX - L) / max;
+  const x = a => RX - Math.min(a, max) * k;
+  let s = '';
+  tickList(max).forEach(a => {
+    s += `<line x1="${x(a)}" y1="${TOP-12}" x2="${x(a)}" y2="${h-8}" stroke="${C.border}" stroke-width="1"/>`;
+    s += `<text class="mut" x="${x(a)}" y="18" text-anchor="middle">${a === 0 ? t('today') : t('daysAgo', a)}</text>`;
+  });
+  return { x, s };
+}
+const Y = i => TOP + i * ROW;
+const label = (txt, i) => `<text x="10" y="${Y(i)+4}">${txt}</text>`;
+const tick = (x, a, i, color) => `<rect x="${x(a)-1.5}" y="${Y(i)-8}" width="3" height="16" fill="${color}"/>`;
+const bar = (x, a0, a1, i, color, dash) => {
+  const w = Math.max(0, x(a0) - x(a1));
+  return `<rect x="${x(a1)}" y="${Y(i)-7}" width="${w}" height="14" rx="2" fill="${color}" fill-opacity="0.75" ${dash ? `stroke="${C.gray}" stroke-dasharray="3 2" stroke-width="1"` : ''}/>`;
+};
+const endText = (txt, i) => `<text class="mut" x="${RX}" y="${Y(i)+4}" text-anchor="end">${txt}</text>`;
+
+function drawBilling(){
+  const s = settings();
+  const vol = Math.max(0, +$('gb').value || 0) * +$('st').value;
+  const cr = +$('cr').value / 100;
+  const { d, w } = ages(s, 0);
+  const max = niceMax(Math.max(s.dd, w.length ? w[w.length-1] : 0, s.R));
+  const rows = [t('rPitr'), t('rDT'), t('rWT'), t('rDO'), t('rWO')];
+  const H = Y(rows.length - 1) + 30;
+  const ax = axis(max, H);
+  const x = ax.x;
+  let svg = `<rect x="${x(s.R)}" y="${TOP-14}" width="${x(0)-x(s.R)}" height="${Y(2)-TOP+30}" fill="var(--teal)" fill-opacity="0.10"/>` + ax.s;
+  rows.forEach((r, i) => svg += label(r, i));
+  svg += `<line x1="10" y1="${Y(2)+17}" x2="${RX}" y2="${Y(2)+17}" stroke="${C.gray}" stroke-dasharray="4 3" stroke-width="1"/>`;
+  svg += bar(x, 0, s.R, 0, C.purple, false);
+  d.length ? d.forEach(a => svg += tick(x, a, 1, a < s.R ? C.teal : C.coral)) : svg += endText(t('none'), 1);
+  w.length ? w.forEach(a => svg += tick(x, a, 2, a < s.R ? C.teal : C.coral)) : svg += endText(t('none'), 2);
+  if (s.od && d.length) d.forEach(a => svg += tick(x, a, 3, C.coral)); else svg += endText(t('noCopy'), 3);
+  if (s.ow && w.length) w.forEach(a => svg += tick(x, a, 4, C.coral)); else svg += endText(t('noCopy'), 4);
+  $('t1').setAttribute('viewBox', `0 0 ${W} ${H}`);
+  $('t1').innerHTML = svg;
+
+  const dB = d.filter(a => a >= s.R).length;
+  const wB = w.filter(a => a >= s.R).length;
+  // Free allowance = cluster volume size, so billed PITR storage never exceeds vol × (R − 1).
+  const auto = s.R === 1 ? 0 : Math.min(vol * cr * s.R, vol * (s.R - 1));
+  const tokyo = auto + (dB + wB) * vol;
+  const oGen = (s.ow ? w.length : 0) + (s.od ? d.length : 0);
+  const oregon = oGen * vol;
+  const total = tokyo + oregon;
+  $('m1').textContent = fmt(tokyo);
+  $('m1s').textContent = t('m1s', fmt(auto), dB, wB);
+  $('m2').textContent = fmt(oregon);
+  $('m2s').textContent = t('m2s', oGen, fmt(vol));
+  $('m3').textContent = fmt(total);
+  $('m3s').textContent = vol > 0 ? t('m3s', (total / vol).toFixed(1)) : '';
+}
+
+function card(title, age, note){
+  const ok = age !== null;
+  return `<div class="metric res"><div class="l">${title}</div>
+    <div class="v ${ok ? '' : 'ng'}">${ok ? t('restoreTo', age) : t('noClean')}</div>
+    <div class="s ${ok ? '' : 'ng'}">${ok ? t('loss', age) : t('cannot')}</div>
+    ${note ? `<div class="s" style="margin-top:6px">${note}</div>` : ''}</div>`;
+}
+
+function drawRansom(){
+  const s = settings();
+  const D = +$('dw').value, off = +$('off').value, logR = +$('lr').value;
+  const { d, w } = ages(s, off);
+  const max = niceMax(Math.max(s.dd, w.length ? w[w.length-1] : 0, s.R, D + 7));
+  const rows = [t('rLog'), t('rPitr'), t('rDT'), t('rWT'), t('rDO'), t('rWO')];
+  const H = Y(rows.length - 1) + 44;
+  const ax = axis(max, H - 14);
+  const x = ax.x;
+  let svg = `<rect x="${x(D)}" y="${TOP-14}" width="${x(0)-x(D)}" height="${H-TOP-8}" fill="var(--coral)" fill-opacity="0.08"/>` + ax.s;
+  rows.forEach((r, i) => svg += label(r, i));
+  const span = (len, i, dash) => {
+    let r = '';
+    const cut = Math.min(D, len);
+    if (cut > 0) r += bar(x, 0, cut, i, C.coral, dash);
+    if (len > D) r += bar(x, D, len, i, C.teal, dash);
+    return r;
+  };
+  svg += span(Math.min(logR, max), 0, false);
+  if (logR > max) svg += `<text class="mut" x="${L+4}" y="${Y(0)+22}">${t('logBeyond', logR)}</text>`;
+  svg += span(s.R, 1, true);
+  const col = a => a > D ? C.teal : C.coral;
+  d.length ? d.forEach(a => svg += tick(x, a, 2, col(a))) : svg += endText(t('none'), 2);
+  w.length ? w.forEach(a => svg += tick(x, a, 3, col(a))) : svg += endText(t('none'), 3);
+  if (s.od && d.length) d.forEach(a => svg += tick(x, a, 4, col(a))); else svg += endText(t('noCopy'), 4);
+  if (s.ow && w.length) w.forEach(a => svg += tick(x, a, 5, col(a))); else svg += endText(t('noCopy'), 5);
+  const xd = x(D);
+  svg += `<line x1="${xd}" y1="${TOP-14}" x2="${xd}" y2="${H-22}" stroke="var(--coral)" stroke-width="2"/>`;
+  const leftSide = xd - L < 160;
+  svg += `<text x="${leftSide ? xd + 6 : xd - 6}" y="${H-6}" text-anchor="${leftSide ? 'start' : 'end'}" style="fill:var(--coral)">${t('intrusion', D)}</text>`;
+  $('t2').setAttribute('viewBox', `0 0 ${W} ${H}`);
+  $('t2').innerHTML = svg;
+
+  const first = arr => { const c = arr.filter(a => a > D).sort((p, q) => p - q); return c.length ? c[0] : null; };
+  const tokyo = first(d.concat(w));
+  const oregon = first((s.ow ? w : []).concat(s.od ? d : []));
+  const pitr = D < s.R ? D : null;
+  const logOk = D <= logR;
+  let html = '';
+  html += card(t('cTokyo'), tokyo, tokyo !== null && tokyo > D + 1 ? t('extra', tokyo - D) : '');
+  html += card(t('cOregon'), oregon, (s.ow || s.od) ? '' : t('noOregon'));
+  html += card(t('cPitr'), pitr, t('pitrNote'));
+  html += `<div class="metric res"><div class="l">${t('rLog')}</div>
+    <div class="v ${logOk ? 'okc' : 'ng'}">${logOk ? t('logOk') : t('logNg')}</div>
+    <div class="s">${logOk ? t('logOkS', logR, D) : t('logNgS', logR, D)}</div></div>`;
+  $('cards').innerHTML = html;
+}
+
+function labels(){
+  const s = settings();
+  $('ddv').textContent = s.dd ? t('gens', s.dd, s.dd) : t('notTaken');
+  $('wnv').textContent = s.wn ? t('gens', s.wn, s.wn * 7) : t('notTaken');
+  $('rv').textContent = t('nDays', s.R);
+  $('stv').textContent = t('systems', +$('st').value);
+  $('crv').textContent = `${$('cr').value}%`;
+  $('dwv').textContent = t('nDays', +$('dw').value);
+  $('offv').textContent = t('nAfter', +$('off').value);
+  $('lrv').textContent = t('nDays', +$('lr').value);
+}
+function drawAll(){ labels(); drawBilling(); drawRansom(); }
+
+function setLang(l, save){
+  lang = I18N[l] ? l : 'ja';
+  applyLang(I18N, lang, save);
+  drawAll();
+}
+
+document.querySelectorAll('input').forEach(el => el.addEventListener('input', drawAll));
+document.querySelectorAll('button[data-d]').forEach(b => b.addEventListener('click', () => { $('dw').value = b.dataset.d; drawAll(); }));
+bindLangButtons(l => setLang(l, true));
+setLang(initialLang(I18N), false);
+</script>
+</body>
+</html>

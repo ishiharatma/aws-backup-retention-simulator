@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AWSバックアップ保持期間シミュレーター</title>
+<meta name="description" content="ランサムウェアの潜伏期間に対して、Amazon Aurora と Amazon S3 のバックアップ保持期間で侵入前の状態に戻せるかを確認するシミュレーター。">
+<link rel="stylesheet" href="assets/common.css">
+</head>
+<body>
+<main>
+<nav class="topnav" aria-label="Tools">
+  <a href="index.html" data-keep-lang aria-current="page" data-i18n="navHome"></a>
+  <a href="aurora.html" data-keep-lang>Amazon Aurora</a>
+  <a href="s3.html" data-keep-lang>Amazon S3</a>
+</nav>
+<header>
+  <h1 data-i18n="h1"></h1>
+  <div class="lang" role="group" aria-label="Language">
+    <button type="button" data-lang="ja" lang="ja">日本語</button>
+    <button type="button" data-lang="en" lang="en">English</button>
+  </div>
+</header>
+<p class="lead" data-i18n="lead"></p>
+
+<div class="tools">
+  <a class="tool" href="aurora.html" data-keep-lang>
+    <h3>Amazon Aurora</h3>
+    <p data-i18n="aDesc"></p>
+    <ul>
+      <li data-i18n="a1"></li>
+      <li data-i18n="a2"></li>
+      <li data-i18n="a3"></li>
+    </ul>
+    <span class="go" data-i18n="open"></span>
+  </a>
+  <a class="tool" href="s3.html" data-keep-lang>
+    <h3>Amazon S3</h3>
+    <p data-i18n="sDesc"></p>
+    <ul>
+      <li data-i18n="s1"></li>
+      <li data-i18n="s2"></li>
+      <li data-i18n="s3"></li>
+    </ul>
+    <span class="go" data-i18n="open"></span>
+  </a>
+</div>
+
+<h2 data-i18n="dwh"></h2>
+<p class="lead" data-i18n="dwlead"></p>
+<section class="card">
+<table class="dwell">
+  <thead><tr><th data-i18n="thCat"></th><th data-i18n="thMed" style="text-align:right"></th></tr></thead>
+  <tbody>
+    <tr><td data-i18n="rAll"></td><td class="n" data-i18n="d14"></td></tr>
+    <tr><td data-i18n="rRan"></td><td class="n" data-i18n="d9"></td></tr>
+    <tr><td data-i18n="rAm"></td><td class="n" data-i18n="d12"></td></tr>
+    <tr><td data-i18n="rEmea"></td><td class="n" data-i18n="d20"></td></tr>
+    <tr><td data-i18n="rJapac"></td><td class="n" data-i18n="d15"></td></tr>
+    <tr><td data-i18n="rEsp"></td><td class="n" data-i18n="d122"></td></tr>
+  </tbody>
+</table>
+<ul class="notes">
+  <li data-i18n="dn1"></li>
+  <li><span data-i18n="src"></span><a href="https://www.gstatic.com/security-marketing/m-trends-2026-en.pdf">M-Trends 2026</a> ／ <a href="https://services.google.com/fh/files/misc/mtrends_2024_infographic.pdf">M-Trends 2024 Infographic</a></li>
+</ul>
+</section>
+</main>
+<footer id="site-footer"></footer>
+
+<script src="assets/common.js"></script>
+<script>
+const I18N = {
+  ja: {
+    title: 'AWSバックアップ保持期間シミュレーター',
+    navHome: 'ツール一覧',
+    h1: 'AWSバックアップ保持期間シミュレーター',
+    lead: 'ランサムウェアは侵入から検知まで数週間潜伏することがあり、その間に攻撃者は権限を広げてバックアップも狙います。検知した時点でバックアップの保持期間が潜伏期間より短いと、侵入前の状態には戻せません。サービスごとにバックアップの設定と潜伏期間を並べて、侵入前に戻せるかと、そのためのストレージ容量を確認できます。ブラウザだけで動き、入力した値はどこにも送信しません。',
+    aDesc: '自動バックアップ、スナップショット、コピーの保持期間',
+    a1: '自動バックアップ（PITR）、日次・週次スナップショット、別リージョン・別アカウントへのコピー',
+    a2: '無料枠を差し引いたバックアップストレージの課金容量',
+    a3: '潜伏期間に対して、侵入前に戻せるスナップショットが残るか',
+    sDesc: '古いバージョン、Object Lock、AWS Backup、レプリケーション',
+    s1: '古いバージョンの保持日数、Object Lock、AWS Backup（継続・週次）、別アカウントへのレプリケーション',
+    s2: 'バージョンとバックアップを含めたストレージ容量',
+    s3: '攻撃者の権限ごとに、侵入前に戻せる経路が残るか',
+    open: 'シミュレーターを開く →',
+    dwh: '潜伏期間の目安',
+    dwlead: '各シミュレーターのプリセットは、Mandiant M-Trends 2026（2025年の調査）の中央値です。',
+    thCat: '区分', thMed: '中央値',
+    rAll: '全体', rRan: 'ランサムウェア関連', rAm: '南北アメリカ', rEmea: 'EMEA', rJapac: 'JAPAC', rEsp: 'サイバー諜報',
+    d14: '14日', d9: '9日', d12: '12日', d20: '20日', d15: '15日', d122: '122日',
+    dn1: 'M-Trends 2024（2023年の調査）では、全体 10日、ランサムウェア関連 5日、EMEA 22日、JAPAC 9日でした。2025年は全体とランサムウェア関連でいずれも長くなっています。中央値なので、半数の侵入はこれより長く潜伏しています。',
+    src: '出典：'
+  },
+  en: {
+    title: 'AWS Backup Retention Simulator',
+    navHome: 'All tools',
+    h1: 'AWS Backup Retention Simulator',
+    lead: 'Ransomware can stay hidden for weeks between intrusion and detection, and during that time attackers escalate privileges and go after backups too. If your backups are kept for less time than the attacker was inside, you cannot restore the pre-intrusion state. These simulators put each service\'s backup settings next to the dwell time, so you can see whether a pre-intrusion restore is still possible and how much storage it takes. Everything runs in your browser; nothing you enter is sent anywhere.',
+    aDesc: 'Retention for automated backups, snapshots and copies',
+    a1: 'Automated backups (PITR), daily and weekly snapshots, copies to another Region or account',
+    a2: 'Billed backup storage after the free allowance',
+    a3: 'Whether a pre-intrusion snapshot is still kept for a given dwell time',
+    sDesc: 'Noncurrent versions, Object Lock, AWS Backup and replication',
+    s1: 'Noncurrent version retention, Object Lock, AWS Backup (continuous and weekly), replication to another account',
+    s2: 'Storage including old versions and backups',
+    s3: 'Which recovery paths survive, depending on the attacker\'s permissions',
+    open: 'Open the simulator →',
+    dwh: 'Typical dwell times',
+    dwlead: 'The presets in each simulator are medians from Mandiant M-Trends 2026 (2025 investigations).',
+    thCat: 'Category', thMed: 'Median',
+    rAll: 'Overall', rRan: 'Ransomware-related', rAm: 'Americas', rEmea: 'EMEA', rJapac: 'JAPAC', rEsp: 'Cyber espionage',
+    d14: '14 days', d9: '9 days', d12: '12 days', d20: '20 days', d15: '15 days', d122: '122 days',
+    dn1: 'In M-Trends 2024 (2023 investigations) the figures were 10 days overall, 5 days for ransomware-related incidents, 22 days in EMEA and 9 days in JAPAC. Both the overall and the ransomware-related medians grew in 2025. These are medians, so half of all intrusions stayed hidden longer.',
+    src: 'Sources: '
+  }
+};
+function setLang(l, save){ applyLang(I18N, I18N[l] ? l : 'ja', save); }
+bindLangButtons(l => setLang(l, true));
+setLang(initialLang(I18N), false);
+</script>
+</body>
+</html>
